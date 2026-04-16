@@ -1,0 +1,84 @@
+// This is your Prisma schema file
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String        @id @default(cuid())
+  name          String
+  email         String        @unique
+  password      String
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  workDays      WorkDay[]
+  holidays      Holiday[]
+  bankHours     BankHours[]
+  abonatedDays  AbonatedDays[]
+
+  @@map("users")
+}
+
+model WorkDay {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date        DateTime
+  dayType     String   @default("NORMAL")
+  entry1      String?
+  exit1       String?
+  entry2      String?
+  exit2       String?
+  totalHours  Float?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([userId, date])
+  @@map("work_days")
+}
+
+model Holiday {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date        DateTime
+  name        String
+  scope       String   @default("NACIONAL")
+  description String?
+  isManual    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, date, scope])
+  @@map("holidays")
+}
+
+model BankHours {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  balance   Float    @default(0)
+  maxDays   Int      @default(3)
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId])
+  @@map("bank_hours")
+}
+
+model AbonatedDays {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  year       Int
+  count      Int      @default(0)
+  maxPerYear Int      @default(6)
+  updatedAt  DateTime @updatedAt
+
+  @@unique([userId, year])
+  @@map("abonated_days")
+}

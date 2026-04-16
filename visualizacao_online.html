@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Preview Completo: Gestão de Ponto</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'bg-primary': '#0f172a',
+                        'accent-green': '#22c55e',
+                        'accent-yellow': '#eab308',
+                        'accent-purple': '#a855f7',
+                        'accent-red': '#ef4444'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #0d1117 50%, #0f0a1e 100%);
+            color: #f1f5f9;
+            min-height: 100vh;
+        }
+        .glass-card {
+            background: rgba(30, 27, 75, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(49, 46, 129, 0.5);
+            transition: all 0.3s ease;
+        }
+        .glass-card:hover {
+            border-color: rgba(34, 197, 94, 0.4);
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
+        }
+        .gradient-text {
+            background: linear-gradient(135deg, #22c55e, #eab308);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .nav-link {
+            transition: all 0.2s;
+            border-bottom: 2px solid transparent;
+        }
+        .nav-link.active {
+            color: #22c55e;
+            border-bottom-color: #22c55e;
+            text-shadow: 0 0 10px rgba(34, 197, 94, 0.5);
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #22c55e, #16a34a);
+            transition: transform 0.2s, box-shadow 0.2s;
+            color: white;
+            font-weight: 600;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(34, 197, 94, 0.3);
+        }
+        .chart-bar {
+            transition: height 1s ease-out;
+            border-top-left-radius: 4px;
+            border-top-right-radius: 4px;
+        }
+        /* Tolltip Calendar */
+        .tooltip {
+            visibility: hidden;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        .tooltip-trigger:hover .tooltip {
+            visibility: visible;
+            opacity: 1;
+        }
+        @keyframes pulse-soft {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        .pulse { animation: pulse-soft 2s infinite; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // Icons
+        const Icons = {
+            Calendar: () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>,
+            Shield: () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>,
+            Pencil: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>,
+            Plus: () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>,
+            BarChart: () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>,
+            Download: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>,
+            Check: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        };
+
+        const CalendarView = ({ bankHours, setBankHours }) => {
+            const [selectedDate, setSelectedDate] = useState(null);
+            const days = Array.from({ length: 31 }, (_, i) => i + 1);
+            
+            const holidays = {
+                21: { name: "Tiradentes", type: "Nacional" },
+                1: { name: "Dia do Trabalho", type: "Nacional" }
+            };
+
+            const events = {
+                12: { hours: "8.5h", type: "Normal" },
+                15: { hours: "9.2h", type: "Normal" },
+                16: { type: "Abonada" },
+                18: { type: "Falta" },
+                19: { hours: "4.0h", type: "Meio Período" }
+            };
+
+            const getEventColor = (type) => {
+                if(type === 'Abonada') return 'bg-accent-yellow/20 text-accent-yellow border-accent-yellow/30';
+                if(type === 'Falta') return 'bg-accent-red/20 text-accent-red border-accent-red/30';
+                if(type === 'Meio Período') return 'bg-orange-500/20 text-orange-400 border-orange-500/30';
+                return 'bg-accent-green/20 text-accent-green border-accent-green/30';
+            }
+
+            return (
+                <div className="space-y-8 animate-[fadeIn_0.5s_ease-out]">
+                    {/* Dashboard Cards */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div className="glass-card rounded-2xl p-6">
+                            <h3 className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-1">Próximo Feriado</h3>
+                            <p className="text-xl font-bold mb-4">Tiradentes</p>
+                            <div className="flex items-end gap-2">
+                                <span className="text-5xl font-black gradient-text">7</span>
+                                <span className="text-slate-400 pb-1 text-sm font-medium">dias restantes</span>
+                            </div>
+                        </div>
+
+                        <div className="glass-card rounded-2xl p-6 relative overflow-hidden">
+                            <h3 className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-1">Dias de Abonada</h3>
+                            <div className="flex items-end justify-between mb-4">
+                                <div className="flex items-end gap-1">
+                                    <span className="text-5xl font-black gradient-text">1</span>
+                                    <span className="text-2xl text-slate-600 font-bold">/6</span>
+                                </div>
+                                <div className="p-2 rounded-lg bg-accent-yellow/10 border border-accent-yellow/20 text-accent-yellow">
+                                    <Icons.Shield />
+                                </div>
+                            </div>
+                            <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                                <div className="bg-gradient-to-r from-accent-yellow to-yellow-300 h-full w-[16%] rounded-full"></div>
+                            </div>
+                        </div>
+
+                        <div className="glass-card rounded-2xl p-6">
+                            <h3 className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-1">Banco de Horas</h3>
+                            <div className="flex items-end justify-between mb-4">
+                                <div className="flex items-end gap-1">
+                                    <span className={`text-5xl font-black ${bankHours < 0 ? 'text-accent-red' : 'gradient-text'}`}>{bankHours}</span>
+                                    <span className="text-2xl text-slate-600 font-bold">/3</span>
+                                </div>
+                                <button onClick={() => setBankHours(prev => Math.min(3, prev + 0.5))} className="p-2 rounded-lg bg-accent-green/10 border border-accent-green/20 text-accent-green hover:bg-accent-green hover:text-white transition-all cursor-pointer">
+                                    <Icons.Pencil />
+                                </button>
+                            </div>
+                            <div className="flex gap-1">
+                                {[1, 2, 3].map(i => (
+                                    <div key={i} className={`h-2 flex-1 rounded-full ${i <= bankHours ? 'bg-accent-green' : 'bg-slate-800'}`}></div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Calendar */}
+                    <div className="glass-card rounded-3xl overflow-hidden shadow-2xl">
+                        <div className="p-6 border-b border-slate-800 flex justify-between items-center bg-slate-900/30">
+                            <h2 className="text-xl font-bold">Abril 2024</h2>
+                            <button className="text-sm text-slate-400 hover:text-white">Filtros ▾</button>
+                        </div>
+                        <div className="grid grid-cols-7 text-center border-b border-slate-800 bg-slate-900/50">
+                            {['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(day => (
+                                <div key={day} className="py-3 text-xs font-black uppercase text-slate-500">{day}</div>
+                            ))}
+                        </div>
+                        <div className="grid grid-cols-7 gap-px bg-slate-800">
+                            {days.map(day => (
+                                <div key={day} onClick={() => setSelectedDate(day)} className="calendar-day relative min-h-[100px] bg-[#0f172a] p-2 hover:bg-slate-800/80 cursor-pointer tooltip-trigger">
+                                    <span className="text-sm font-bold text-slate-400">{day}</span>
+                                    
+                                    {holidays[day] && (
+                                        <div className="mt-1 px-1.5 py-0.5 rounded-md bg-accent-purple/20 text-accent-purple text-[10px] font-bold border border-accent-purple/30 truncate">
+                                            🎉 {holidays[day].name}
+                                        </div>
+                                    )}
+
+                                    {events[day] && (
+                                        <div className={`mt-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold border truncate ${getEventColor(events[day].type)}`}>
+                                            {events[day].type === 'Normal' ? `⏱ ${events[day].hours}` : events[day].type}
+                                        </div>
+                                    )}
+                                    
+                                     {/* Tooltip */}
+                                    {(holidays[day] || events[day]) && (
+                                        <div className="tooltip absolute z-50 bottom-full left-1/2 -translate-x-1/2 mb-2 w-40 p-2 bg-slate-900 border border-slate-700 rounded-lg shadow-2xl text-[10px]">
+                                            <div className="font-bold text-accent-green mb-1">Detalhes:</div>
+                                            {holidays[day] && <div className="text-white">Feriado: {holidays[day].name}</div>}
+                                            {events[day] && <div className="text-white">Jornada: {events[day].type} {events[day].hours ? `- ${events[day].hours}` : ''}</div>}
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Modal Simulation */}
+                    {selectedDate && (
+                        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm" onClick={(e) => e.target === e.currentTarget && setSelectedDate(null)}>
+                            <div className="glass-card w-full max-w-md rounded-3xl p-8 border-t-2 border-t-accent-green bg-slate-900 animate-[fadeIn_0.2s_ease-out]">
+                                <h2 className="text-xl font-bold mb-1">Inserir Jornada</h2>
+                                <p className="text-sm text-slate-400 mb-6">Dia {selectedDate} de Abril</p>
+                                
+                                <div className="grid grid-cols-2 gap-4 mb-6">
+                                    {['08:00', '11:00', '13:00', '18:15'].map((time, i) => (
+                                        <div key={i} className="space-y-1">
+                                            <input type="text" defaultValue={time} className="w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-sm focus:border-accent-green outline-none font-mono text-center" />
+                                        </div>
+                                    ))}
+                                </div>
+                                <button onClick={() => setSelectedDate(null)} className="w-full btn-primary py-3 rounded-xl font-bold uppercase tracking-widest text-sm flex items-center justify-center gap-2">
+                                    <Icons.Check /> Salvar Registro
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const ReportsView = () => {
+            const auditData = [
+                { date: '12/04/2024', type: 'Normal', duration: '8.5h', diff: '+0.5h', status: 'positive' },
+                { date: '15/04/2024', type: 'Normal', duration: '9.2h', diff: '+1.2h', status: 'positive' },
+                { date: '16/04/2024', type: 'Abonada', duration: '-', diff: '0h', status: 'neutral' },
+                { date: '18/04/2024', type: 'Falta', duration: '0h', diff: '-8.0h', status: 'negative' },
+                { date: '19/04/2024', type: 'Meio Período', duration: '4.0h', diff: '-4.0h', status: 'negative' },
+            ];
+
+            const chartData = [8.5, 9.2, 8.0, 0, 4.0, 8.5, 8.0]; // dias da semana simulados
+            const targetHours = 8.0;
+
+            return (
+                <div className="space-y-8 animate-[fadeIn_0.5s_ease-out]">
+                    <div className="flex justify-between items-center">
+                        <div>
+                            <h2 className="text-2xl font-bold text-white mb-1">Relatório Mensal</h2>
+                            <p className="text-slate-400 text-sm">Abril 2024 - Visão Consolidada</p>
+                        </div>
+                        <button className="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-sm font-medium border border-slate-700 transition-colors">
+                            <Icons.Download /> Exportar PDF
+                        </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div className="glass-card p-5 rounded-xl border-l-4 border-l-blue-500">
+                            <p className="text-xs text-slate-400 uppercase font-bold mb-1">Horas Trabalhadas</p>
+                            <p className="text-2xl font-black text-white">164.5h</p>
+                            <p className="text-xs text-slate-500 mt-1">META: 168.0h</p>
+                        </div>
+                        <div className="glass-card p-5 rounded-xl border-l-4 border-l-accent-green">
+                            <p className="text-xs text-slate-400 uppercase font-bold mb-1">Saldo do Mês</p>
+                            <p className="text-2xl font-black text-accent-green">+ 2.5h</p>
+                            <p className="text-xs text-slate-500 mt-1">Gera banco de horas</p>
+                        </div>
+                        <div className="glass-card p-5 rounded-xl border-l-4 border-l-accent-yellow">
+                            <p className="text-xs text-slate-400 uppercase font-bold mb-1">Abonadas</p>
+                            <p className="text-2xl font-black text-white">1</p>
+                            <p className="text-xs text-slate-500 mt-1">Atestado Médico</p>
+                        </div>
+                        <div className="glass-card p-5 rounded-xl border-l-4 border-l-accent-red">
+                            <p className="text-xs text-slate-400 uppercase font-bold mb-1">Faltas</p>
+                            <p className="text-2xl font-black text-white">1</p>
+                            <p className="text-xs text-accent-red mt-1">- 8.0h descontadas</p>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        {/* Chart Area */}
+                        <div className="glass-card p-6 rounded-2xl lg:col-span-2 flex flex-col">
+                            <h3 className="font-bold text-lg mb-6">Produtividade Semanal (h)</h3>
+                            <div className="flex-1 flex items-end gap-4 h-48 mt-auto pb-4 border-b border-white/10 relative">
+                                {/* Linha de Meta (8h) */}
+                                <div className="absolute w-full border-t border-dashed border-slate-500/50" style={{bottom: '50%'}}>
+                                    <span className="absolute -top-4 right-0 text-[10px] text-slate-500 font-mono">Meta: 8h</span>
+                                </div>
+                                {chartData.map((val, i) => (
+                                    <div key={i} className="flex-1 flex flex-col items-center justify-end gap-2 group">
+                                        <div className="text-[10px] text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity font-mono">{val}h</div>
+                                        <div 
+                                            className={`w-full max-w-[40px] chart-bar ${val >= targetHours ? 'bg-accent-green shadow-[0_0_10px_rgba(34,197,94,0.3)]' : 'bg-slate-700'}`} 
+                                            style={{height: `${(val / 12) * 100}%`}}
+                                        ></div>
+                                    </div>
+                                ))}
+                            </div>
+                            <div className="flex gap-4 mt-2 px-2 text-[10px] text-slate-500 font-bold uppercase w-full justify-between">
+                                <span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sab</span><span>Dom</span>
+                            </div>
+                        </div>
+
+                        {/* Audit Table */}
+                        <div className="glass-card rounded-2xl overflow-hidden flex flex-col">
+                            <div className="p-4 border-b border-white/10 bg-slate-900/50">
+                                <h3 className="font-bold">Auditoria de Lançamentos</h3>
+                            </div>
+                            <div className="overflow-y-auto max-h-[300px]">
+                                <table className="w-full text-left text-sm">
+                                    <thead className="bg-slate-800/50 text-xs font-semibold text-slate-400 sticky top-0">
+                                        <tr>
+                                            <th className="p-4 py-2">Data</th>
+                                            <th className="p-4 py-2">Tipo</th>
+                                            <th className="p-4 py-2">Saldo</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-white/5">
+                                        {auditData.map((row, i) => (
+                                            <tr key={i} className="hover:bg-slate-800/30 transition-colors">
+                                                <td className="p-4 py-3 text-slate-300">{row.date}</td>
+                                                <td className="p-4 py-3">
+                                                    <span className={`text-[10px] px-2 py-0.5 rounded-full border ${
+                                                        row.type === 'Abonada' ? 'bg-accent-yellow/10 border-accent-yellow/30 text-accent-yellow' :
+                                                        row.type === 'Falta' ? 'bg-accent-red/10 border-accent-red/30 text-accent-red' :
+                                                        row.type === 'Meio Período' ? 'bg-orange-500/10 border-orange-500/30 text-orange-400' :
+                                                        'bg-accent-green/10 border-accent-green/30 text-accent-green'
+                                                    }`}>{row.type}</span>
+                                                </td>
+                                                <td className={`p-4 py-3 font-mono font-bold ${
+                                                    row.status === 'positive' ? 'text-accent-green' : 
+                                                    row.status === 'negative' ? 'text-accent-red' : 'text-slate-500'
+                                                }`}>
+                                                    {row.diff}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )
+        };
+
+        const App = () => {
+            const [activeTab, setActiveTab] = useState('calendar');
+            const [bankHours, setBankHours] = useState(0.5);
+
+            return (
+                <div className="max-w-7xl mx-auto p-4 md:p-8">
+                    {/* Header Principal */}
+                    <header className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8 pb-4 border-b border-white/5">
+                        <div>
+                            <h1 className="text-3xl font-extrabold tracking-tight mb-1">
+                                Gestão de <span className="gradient-text">Ponto</span>
+                            </h1>
+                            <div className="flex items-center gap-2 mt-3">
+                                <button 
+                                    onClick={() => setActiveTab('calendar')}
+                                    className={`nav-link pb-2 px-2 text-sm font-semibold flex items-center gap-2 ${activeTab === 'calendar' ? 'active' : 'text-slate-400 hover:text-slate-200'}`}
+                                >
+                                    <Icons.Calendar /> Calendário / Dashboard
+                                </button>
+                                <button 
+                                    onClick={() => setActiveTab('reports')}
+                                    className={`nav-link pb-2 px-2 text-sm font-semibold flex items-center gap-2 ${activeTab === 'reports' ? 'active' : 'text-slate-400 hover:text-slate-200'}`}
+                                >
+                                    <Icons.BarChart /> Relatórios Analíticos
+                                </button>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-2 px-3 py-1.5 bg-green-500/10 border border-green-500/20 text-accent-green rounded-full text-xs font-bold uppercase tracking-widest pulse">
+                                <div className="w-2 h-2 rounded-full bg-accent-green"></div> Online
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* Conteúdo Dinâmico */}
+                    {activeTab === 'calendar' ? (
+                        <CalendarView bankHours={bankHours} setBankHours={setBankHours} />
+                    ) : (
+                        <ReportsView />
+                    )}
+                </div>
+            );
+        };
+
+        // Adiciona um estilo keyframe para fadeIn
+        const style = document.createElement('style');
+        style.innerHTML = `
+            @keyframes fadeIn {
+                from { opacity: 0; transform: translateY(10px); }
+                to { opacity: 1; transform: translateY(0); }
+            }
+        `;
+        document.head.appendChild(style);
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>

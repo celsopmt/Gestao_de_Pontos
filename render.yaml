@@ -1,0 +1,25 @@
+services:
+  - name: web
+    plan: free
+    regions:
+      - frankfurt
+    numBuildWorkers: 1
+    build:
+      command: npm install
+      directory: backend
+    startCommand: npm start
+    autoDeploy: true
+    healthCheckPath: /health
+    domains:
+      - gestao-pontos-backend.onrender.com
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        value: file:./dev.db
+      - key: JWT_SECRET
+        generate: true
+      - key: PORT
+        value: "3001"
+      - key: FRONTEND_URL
+        sync: false
